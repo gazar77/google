@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تحذير أمني - نظام الحماية</title>
+  <style>
+    :root {
+      --bg: #050507;
+      --danger: #ff1e3c;
+      --danger-glow: rgba(255, 30, 60, 0.55);
+      --terminal: #00ff6a;
+      --safe: #00e676;
+      --card-bg: rgba(15, 10, 14, 0.88);
+      --border: rgba(255, 30, 60, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100dvh;
+      background-color: var(--bg);
+      color: #f5f5f7;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      overflow-x: hidden;
+    }
+
+    #matrix-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      opacity: 0.32;
+      pointer-events: none;
+    }
+
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0) 0px,
+        rgba(255, 255, 255, 0) 2px,
+        rgba(0, 0, 0, 0.25) 3px,
+        rgba(0, 0, 0, 0.25) 4px
+      );
+    }
+
+    .wrapper {
+      position: relative;
+      z-index: 2;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 14px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card-bg);
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 22px 18px;
+      box-shadow: 0 0 35px var(--danger-glow), inset 0 0 22px rgba(255, 30, 60, 0.14);
+      backdrop-filter: blur(8px);
+      transition: border-color 0.4s ease, box-shadow 0.4s ease;
+    }
+
+    .card.safe-mode {
+      border-color: rgba(0, 230, 118, 0.6);
+      box-shadow: 0 0 35px rgba(0, 230, 118, 0.35), inset 0 0 20px rgba(0, 230, 118, 0.12);
+    }
+
+    .alert-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 30, 60, 0.18);
+      border: 1px solid var(--danger);
+      color: #ff6b81;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+      letter-spacing: 0.3px;
+      animation: pulseBadge 1.2s infinite;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--danger);
+      box-shadow: 0 0 10px var(--danger);
+    }
+
+    .icon-wrap {
+      display: flex;
+      justify-content: center;
+      margin: 6px 0 14px;
+    }
+
+    .alert-svg {
+      width: 72px;
+      height: 72px;
+      filter: drop-shadow(0 0 14px var(--danger-glow));
+      animation: shake 2.4s infinite;
+    }
+
+    h1.glitch {
+      text-align: center;
+      font-size: 1.75rem;
+      font-weight: 900;
+      color: var(--danger);
+      text-shadow: 0 0 12px var(--danger-glow);
+      margin-bottom: 8px;
+      position: relative;
+      animation: glitchText 2.5s infinite;
+    }
+
+    .subtitle {
+      text-align: center;
+      font-size: 0.94rem;
+      line-height: 1.6;
+      color: #e2e2ea;
+      margin-bottom: 18px;
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .info-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 0.78rem;
+    }
+
+    .info-label {
+      color: #9b9ba8;
+      margin-bottom: 3px;
+      font-size: 0.72rem;
+    }
+
+    .info-value {
+      color: #fff;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      direction: ltr;
+      text-align: right;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .progress-section {
+      margin-bottom: 16px;
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      margin-bottom: 6px;
+      color: #ffb3be;
+      font-weight: 600;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 11px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 30, 60, 0.35);
+    }
+
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #ff1e3c, #ff6b4a);
+      box-shadow: 0 0 12px var(--danger);
+      transition: width 0.25s ease;
+    }
+
+    .terminal {
+      background: rgba(0, 0, 0, 0.72);
+      border: 1px solid rgba(0, 255, 106, 0.28);
+      border-radius: 12px;
+      padding: 12px;
+      height: 145px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.77rem;
+      line-height: 1.55;
+      color: var(--terminal);
+      margin-bottom: 18px;
+    }
+
+    .log-line {
+      margin-bottom: 4px;
+      opacity: 0;
+      animation: fadeIn 0.25s forwards;
+    }
+
+    .log-line.warn {
+      color: #ff5c72;
+      font-weight: 700;
+    }
+
+    .action-btn {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      color: #fff;
+      background: linear-gradient(135deg, #ff1e3c, #b80d27);
+      box-shadow: 0 6px 20px rgba(255, 30, 60, 0.45);
+      transition: transform 0.15s ease, opacity 0.2s ease;
+    }
+
+    .action-btn:active {
+      transform: scale(0.97);
+    }
+
+    .safe-screen {
+      display: none;
+      text-align: center;
+    }
+
+    .safe-screen.active {
+      display: block;
+      animation: fadeIn 0.4s ease forwards;
+    }
+
+    .hack-screen.hidden {
+      display: none;
+    }
+
+    .safe-title {
+      color: var(--safe);
+      font-size: 1.6rem;
+      font-weight: 900;
+      margin: 10px 0 8px;
+    }
+
+    .safe-desc {
+      color: #d7f5e3;
+      font-size: 0.95rem;
+      line-height: 1.7;
+      margin-bottom: 18px;
+    }
+
+    .replay-btn {
+      width: 100%;
+      border: 1px solid rgba(0, 230, 118, 0.5);
+      background: rgba(0, 230, 118, 0.15);
+      color: #b9f6ca;
+      padding: 12px;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    @keyframes pulseBadge {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
+    }
+
+    @keyframes shake {
+      0%, 90%, 100% { transform: translate(0, 0) rotate(0deg); }
+      92% { transform: translate(-2px, 1px) rotate(-2deg); }
+      94% { transform: translate(2px, -1px) rotate(2deg); }
+      96% { transform: translate(-2px, -1px) rotate(-1deg); }
+      98% { transform: translate(2px, 1px) rotate(1deg); }
+    }
+
+    @keyframes glitchText {
+      0%, 88%, 100% { transform: skew(0deg); }
+      90% { transform: skew(4deg); text-shadow: -2px 0 #00ffea, 2px 0 #ff1e3c; }
+      93% { transform: skew(-4deg); text-shadow: 2px 0 #00ffea, -2px 0 #ff1e3c; }
+      96% { transform: skew(0deg); }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="matrix-canvas"></canvas>
+  <div class="scanlines"></div>
+
+  <main class="wrapper">
+    <section class="card" id="main-card">
+      <!-- شاشة التنبيه -->
+      <div class="hack-screen" id="hack-screen">
+        <div class="alert-badge">
+          <span class="dot"></span>
+          <span>تنبيه أمني حرج • CRITICAL BREACH</span>
+        </div>
+
+        <div class="icon-wrap">
+          <svg class="alert-svg" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M32 6L59 54H5L32 6Z" fill="rgba(255,30,60,0.2)" stroke="#ff1e3c" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M32 23V37" stroke="#ff1e3c" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="32" cy="45" r="2.6" fill="#ff1e3c"/>
+          </svg>
+        </div>
+
+        <h1 class="glitch">تم تهكير جهازك!</h1>
+        <p class="subtitle">
+          تم رصد دخول غير مصرح به إلى نظام الهاتف.<br />
+          جاري فحص الجلسة وتأمين المسارات...
+        </p>
+
+        <div class="info-grid">
+          <div class="info-box">
+            <div class="info-label">نوع الجهاز</div>
+            <div class="info-value" id="device-type">Mobile</div>
+          </div>
+          <div class="info-box">
+            <div class="info-label">حالة الاتصال</div>
+            <div class="info-value" id="net-status">CONNECTED</div>
+          </div>
+          <div class="info-box">
+            <div class="info-label">دقة الشاشة</div>
+            <div class="info-value" id="screen-res">--</div>
+          </div>
+          <div class="info-box">
+            <div class="info-label">حالة الجدار الناري</div>
+            <div class="info-value" style="color: #ff5c72;">BYPASSED</div>
+          </div>
+        </div>
+
+        <div class="progress-section">
+          <div class="progress-header">
+            <span id="progress-label">جاري سحب حزم البيانات الوهمية...</span>
+            <span id="progress-percent">0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="terminal" id="terminal-log" aria-live="polite"></div>
+
+        <button class="action-btn" id="stop-btn" type="button">
+          إيقاف الاختراق فوراً 🛡️
+        </button>
+      </div>
+
+      <!-- شاشة كشف المقلب -->
+      <div class="safe-screen" id="safe-screen">
+        <div class="icon-wrap">
+          <svg width="72" height="72" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <circle cx="32" cy="32" r="27" fill="rgba(0,230,118,0.18)" stroke="#00e676" stroke-width="3"/>
+            <path d="M20 33L28 41L45 24" stroke="#00e676" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h2 class="safe-title">اطمئن.. ده مقلب! 😄</h2>
+        <p class="safe-desc">
+          جهازك سليم وآمن بنسبة 100%.<br />
+          دي صفحة محاكاة بصرية فقط، ومفيش أي بيانات تم الوصول ليها أو إرسالها.
+        </p>
+        <button class="replay-btn" id="replay-btn" type="button">
+          إعادة تشغيل المشهد 🔄
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Matrix Rain Background
+    const canvas = document.getElementById("matrix-canvas");
+    const ctx = canvas.getContext("2d");
+    let columns = 0;
+    let drops = [];
+    const chars = "01アイウエオカキクケコサシスセソタチツテト#$%@*";
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const fontSize = 14;
+      columns = Math.floor(canvas.width / fontSize);
+      drops = Array.from({ length: columns }, () => Math.random() * -20);
+    }
+
+    function drawMatrix() {
+      ctx.fillStyle = "rgba(5, 5, 7, 0.08)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = isSafeMode ? "#00e676" : "#ff1e3c";
+      ctx.font = "14px monospace";
+
+      for (let i = 0; i < drops.length; i++) {
+        const text = chars[Math.floor(Math.random() * chars.length)];
+        ctx.fillText(text, i * 14, drops[i] * 14);
+        if (drops[i] * 14 > canvas.height && Math.random() > 0.975) {
+          drops[i] = 0;
+        }
+        drops[i]++;
+      }
+      requestAnimationFrame(drawMatrix);
+    }
+
+    let isSafeMode = false;
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+    requestAnimationFrame(drawMatrix);
+
+    // Safe device display info (no network requests, no sensitive data)
+    const ua = navigator.userAgent;
+    let platformLabel = "Smartphone";
+    if (/android/i.test(ua)) platformLabel = "Android";
+    else if (/iPhone|iPad|iPod/i.test(ua)) platformLabel = "iOS";
+    else if (/Windows/i.test(ua)) platformLabel = "Windows";
+
+    document.getElementById("device-type").textContent = platformLabel;
+    document.getElementById("screen-res").textContent = `${window.screen.width}x${window.screen.height}`;
+    document.getElementById("net-status").textContent = navigator.onLine ? "ONLINE" : "OFFLINE";
+
+    // Simulation logic
+    const logs = [
+      { text: "[SYS] Initializing remote diagnostic shell...", warn: false },
+      { text: "[WARN] Firewall shield bypassed (SIMULATED)", warn: true },
+      { text: "[SCAN] Checking system memory blocks...", warn: false },
+      { text: "[NET] Port 443 tunnel active...", warn: false },
+      { text: "[WARN] Root access simulation granted!", warn: true },
+      { text: "[SYNC] Packing visual telemetry...", warn: false },
+      { text: "[ALERT] Device compromised — awaiting action!", warn: true }
+    ];
+
+    const terminalEl = document.getElementById("terminal-log");
+    const progressFill = document.getElementById("progress-fill");
+    const progressPercent = document.getElementById("progress-percent");
+    const progressLabel = document.getElementById("progress-label");
+    const mainCard = document.getElementById("main-card");
+    const hackScreen = document.getElementById("hack-screen");
+    const safeScreen = document.getElementById("safe-screen");
+
+    let timers = [];
+
+    function clearTimers() {
+      timers.forEach((id) => clearTimeout(id));
+      timers = [];
+    }
+
+    function appendLog(entry) {
+      const div = document.createElement("div");
+      div.className = entry.warn ? "log-line warn" : "log-line";
+      div.textContent = entry.text;
+      terminalEl.appendChild(div);
+      terminalEl.scrollTop = terminalEl.scrollHeight;
+    }
+
+    function startSimulation() {
+      clearTimers();
+      isSafeMode = false;
+      mainCard.classList.remove("safe-mode");
+      hackScreen.classList.remove("hidden");
+      safeScreen.classList.remove("active");
+      terminalEl.innerHTML = "";
+      progressFill.style.width = "0%";
+      progressPercent.textContent = "0%";
+      progressLabel.textContent = "جاري فحص النظام واختراق الحماية...";
+
+      let step = 0;
+      const totalSteps = 20;
+
+      for (let i = 1; i <= totalSteps; i++) {
+        const t = setTimeout(() => {
+          const pct = Math.min(100, i * 5);
+          progressFill.style.width = pct + "%";
+          progressPercent.textContent = pct + "%";
+
+          if (i % 3 === 0 && step < logs.length) {
+            appendLog(logs[step]);
+            step++;
+          }
+
+          if (pct === 100) {
+            while (step < logs.length) {
+              appendLog(logs[step++]);
+            }
+            progressLabel.textContent = "اكتمل الاختراق الوهمي!";
+          }
+        }, i * 240);
+        timers.push(t);
+      }
+    }
+
+    document.getElementById("stop-btn").addEventListener("click", () => {
+      if (navigator.vibrate) {
+        navigator.vibrate([80, 40, 80]);
+      }
+      clearTimers();
+      isSafeMode = true;
+      mainCard.classList.add("safe-mode");
+      hackScreen.classList.add("hidden");
+      safeScreen.classList.add("active");
+    });
+
+    document.getElementById("replay-btn").addEventListener("click", () => {
+      startSimulation();
+    });
+
+    startSimulation();
+  </script>
+</body>
+</html>
